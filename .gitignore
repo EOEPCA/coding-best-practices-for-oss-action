@@ -1,4 +1,11 @@
 __pycache__/
+build/
+tmp/
+log/
+/rules
 *.pyc
+*.egg-info
 .pytest_cache/
-sonar-issues.json
+coding-best-practices-issues*.*
+coding-best-practices-report*.*
+.fast-agent/

@@ -20,9 +20,13 @@ dependencies = [
 dev = [
     "pytest>=8.0",
 ]
+mcp = [
+    "fastmcp>=3,<4",
+]
 
 [project.scripts]
 coding-best-practices-for-oss = "coding_best_practices_for_oss.cli:main"
+coding-best-practices-for-oss-mcp = "coding_best_practices_for_oss.mcp_server:main"
 
 [tool.setuptools.dynamic]
 version = { attr = "coding_best_practices_for_oss.__version__" }
