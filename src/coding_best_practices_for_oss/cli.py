@@ -56,11 +56,11 @@ def configure_logging(verbose: bool = False, github_actions: bool | None = None)
     root.setLevel(logging.DEBUG if verbose else logging.INFO)
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser(prog: str = "coding-best-practices-for-oss") -> argparse.ArgumentParser:
     """Command line parser, defaulting to the action inputs."""
     parser = argparse.ArgumentParser(
-        prog="coding-best-practices-for-oss",
-        description="Check whether a project complies with coding best practices.",
+        prog=prog,
+        description="Check whether a project complies with Open Source Coding Best Practices.",
     )
     parser.add_argument(
         "--path-to-check",
@@ -124,9 +124,9 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, prog: str = "coding-best-practices-for-oss") -> int:
     """Run the validator, return the process exit code."""
-    args = build_parser().parse_args(argv)
+    args = build_parser(prog).parse_args(argv)
     configure_logging(args.verbose)
 
     if args.get_ai_models:

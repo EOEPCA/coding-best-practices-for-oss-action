@@ -4,19 +4,39 @@ Coding Best Practices for Open Source Software Action
 
 ## Execute on the CLI
 
-This option requires the tool dependencies to be installed on the local system, preferrably in a virtual environment (see the example execution below).
+The distribution is named `osslens` and requires Python 3.11 or newer. After it
+has been published to PyPI, install and run it with:
+
+```bash
+uv tool install osslens
+osslens --help
+```
+
+Alternatively, install it in an activated virtual environment with
+`python -m pip install osslens`. It can also be executed as
+`python -m osslens`. The existing `python -m coding_best_practices_for_oss`
+and `coding-best-practices-for-oss` entry points remain available.
+
+To install from a checkout before publication:
+
+```bash
+uv sync --extra dev
+uv run osslens --help
+```
+
+For release instructions, see [Build and publish to PyPI](#build-and-publish-to-pypi).
 
 Alternatively, the tool may also be executed locally using a container with pre-installed dependencies, see below.
 
 ### Options
 
-Use the `python3 -m coding_best_practices_for_oss --help` to obtain the detailed help:
+Use `osslens --help` to obtain the detailed help:
 
 ```
-usage: coding-best-practices-for-oss [-h] [--path-to-check PATH_TO_CHECK] [--output-file OUTPUT_FILE] [--output-format {text,generic,sarif}] [--default-anchor-file DEFAULT_ANCHOR_FILE] [--config-file CONFIG_FILE] [--rules RULES] [--fail-on-issues]
+usage: osslens [-h] [--path-to-check PATH_TO_CHECK] [--output-file OUTPUT_FILE] [--output-format {text,generic,sarif}] [--default-anchor-file DEFAULT_ANCHOR_FILE] [--config-file CONFIG_FILE] [--rules RULES] [--fail-on-issues]
                                      [--verbose] [--version]
 
-Check whether a project complies with coding best practices.
+Check whether a project complies with Open Source Coding Best Practices.
 
 options:
   -h, --help            show this help message and exit
@@ -50,7 +70,7 @@ python3 -m venv venv
 pip install -e .
 
 # Adapt the configuration file as necessary:
-# examples/sample-config.toml
+# examples/sample-config.yaml
 
 # Configure `AI_MODEL` variables to apply rules relying on an AI model.
 # The provider must expose an [OpenAI SDK](https://developers.openai.com/api/docs/libraries) compatible endpoint.
@@ -60,8 +80,122 @@ export AI_MODEL_BASE_URL=https://api.anthropic.com/v1
 export AI_MODEL_API_KEY=...
 export AI_MODEL_NAME=claude-sonnet-4.6
 
-python3 -m coding_best_practices_for_oss --path /path/to/project --config examples/sample-config.yaml
+osslens --path-to-check /path/to/project --config-file examples/sample-config.yaml
 ```
+
+## Build and publish to PyPI
+
+These steps use `uv` to build and publish, but users do not need `uv` to
+install the package. They assume Bash on Linux or macOS, Git, Python 3.11 or
+newer, and [uv installed](https://docs.astral.sh/uv/getting-started/installation/).
+Publishing also requires a [PyPI account](https://pypi.org/account/register/)
+and permission to publish `osslens`. For the first release, check that the
+name is available; if it is already owned by someone else, do not publish
+under that name. Building does not publish anything.
+
+1. **Start from a clean clone** of a revision containing the release changes:
+
+   ```bash
+   git clone https://github.com/EOEPCA/coding-best-practices-for-oss-action.git
+   cd coding-best-practices-for-oss-action
+   # If necessary, check out the release branch or tag here.
+   git status --short
+   ```
+
+2. **Choose and verify the version.** The package version is maintained as
+   `__version__` in
+   [`src/coding_best_practices_for_oss/__init__.py`](src/coding_best_practices_for_oss/__init__.py).
+   `pyproject.toml` uses setuptools' standard dynamic-version configuration to
+   read it from there, keeping a single source of truth. Before a new release,
+   update `__version__` to a version not previously uploaded to PyPI, run
+   `uv lock`, and commit the version and lockfile changes. PyPI does not allow
+   an uploaded distribution filename to be reused, even after deletion.
+
+   ```bash
+   VERSION=$(PYTHONPATH=src python3 -c 'from coding_best_practices_for_oss import __version__; print(__version__)')
+   echo "Building osslens $VERSION"
+   uv lock --check
+   uv sync --locked --extra dev
+   uv run --locked --extra dev pytest
+   ```
+
+   Resolve any test failures before publishing. See
+   [PyPI's publishing guide](https://docs.pypi.org/publishing/publishing-to-pypi/)
+   for account and release requirements.
+
+3. **Build and check the distributions.** A clean clone should not have old
+   files in `dist/`; inspect the output before uploading. The commands below
+   select this version's source distribution and universal wheel explicitly.
+
+   ```bash
+   uv build --no-sources
+   ls -lh dist/
+
+   RELEASE_VENV=$(mktemp -d)
+   python3 -m venv "$RELEASE_VENV"
+   "$RELEASE_VENV/bin/python" -m pip install "dist/osslens-$VERSION-py3-none-any.whl"
+   "$RELEASE_VENV/bin/osslens" --version
+   "$RELEASE_VENV/bin/python" -m osslens --help
+   ```
+
+   The temporary environment can be removed after the checks. The wheel
+   installation also fetches the runtime dependencies from PyPI.
+
+4. **Optionally rehearse on TestPyPI.** TestPyPI is separate from PyPI and
+   requires its own [account](https://test.pypi.org/account/register/), API
+   token and permission to use the name. Create a token in TestPyPI account
+   settings. Enter it at the silent prompt; do not put tokens in source
+   control, command history or the README.
+
+   ```bash
+   read -r -s -p "TestPyPI API token: " UV_PUBLISH_TOKEN; echo
+   export UV_PUBLISH_TOKEN
+   uv publish --publish-url https://test.pypi.org/legacy/ \
+     --check-url https://test.pypi.org/simple/ \
+     "dist/osslens-$VERSION.tar.gz" "dist/osslens-$VERSION-py3-none-any.whl"
+   unset UV_PUBLISH_TOKEN
+   ```
+
+   To test the uploaded wheel, reuse the temporary environment above: its
+   dependencies came from PyPI, not TestPyPI. Uninstall the local wheel, then
+   install the exact version from TestPyPI without resolving dependencies
+   there:
+
+   ```bash
+   "$RELEASE_VENV/bin/python" -m pip uninstall -y osslens
+   "$RELEASE_VENV/bin/python" -m pip install --index-url https://test.pypi.org/simple/ \
+     --no-deps --only-binary=:all: "osslens==$VERSION"
+   "$RELEASE_VENV/bin/osslens" --version
+   ```
+
+   See the [TestPyPI guide](https://packaging.python.org/en/latest/guides/using-testpypi/);
+   do not combine indexes with `--extra-index-url` for this check.
+
+5. **Publish to PyPI.** Create a PyPI API token in account settings. For a
+   first upload of a new project an account-scoped token is needed; afterwards,
+   prefer a token scoped to the `osslens` project. Enter the PyPI token, not the
+   TestPyPI token, at the prompt:
+
+   ```bash
+   read -r -s -p "PyPI API token: " UV_PUBLISH_TOKEN; echo
+   export UV_PUBLISH_TOKEN
+   uv publish "dist/osslens-$VERSION.tar.gz" "dist/osslens-$VERSION-py3-none-any.whl"
+   unset UV_PUBLISH_TOKEN
+   ```
+
+   Check the release at `https://pypi.org/project/osslens/`, then verify
+   installation from PyPI in a fresh environment:
+
+   ```bash
+   PYPI_VENV=$(mktemp -d)
+   python3 -m venv "$PYPI_VENV"
+   "$PYPI_VENV/bin/python" -m pip install --index-url https://pypi.org/simple/ "osslens==$VERSION"
+   "$PYPI_VENV/bin/osslens" --version
+   ```
+
+   PyPI may take a short time to make a new release visible. Publishing from
+   CI can instead use [trusted publishing](https://docs.pypi.org/trusted-publishers/),
+   which avoids a long-lived API token.
 
 
 ## Execute as a Containerised CLI Tool

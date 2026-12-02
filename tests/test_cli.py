@@ -1,5 +1,6 @@
 import json
 import logging
+import sys
 
 import pytest
 
@@ -98,6 +99,16 @@ class TestMain:
 
 
 class TestParser:
+    def test_osslens_module_displays_its_name(self, monkeypatch, capsys):
+        from osslens import __main__
+
+        monkeypatch.setattr(sys, "argv", ["osslens", "--version"])
+
+        with pytest.raises(SystemExit) as exc:
+            __main__.main()
+        assert exc.value.code == 0
+        assert capsys.readouterr().out.startswith("osslens ")
+
     def test_the_defaults_come_from_the_action_inputs(self, monkeypatch):
         # config is read at import time, so patch the module the CLI uses.
         from coding_best_practices_for_oss import cli
