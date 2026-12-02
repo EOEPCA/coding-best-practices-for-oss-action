@@ -4,7 +4,7 @@
       "type": "stdio",
       "command": "uvx",
       "args": [
-        "--from", "coding-best-practices-for-oss[mcp]",
+        "--from", "osslens[mcp]",
         "coding-best-practices-for-oss-mcp",
         "--root", "${workspaceFolder}"
       ]
