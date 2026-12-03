@@ -370,11 +370,15 @@ class RuleContext:
         return settings if isinstance(settings, Mapping) else {}
 
     def is_enabled(self, rule: Any) -> bool:
+        enabled, message = self.check_enabled(rule)
+        return enabled
+
+    def check_enabled(self, rule: Any) -> (bool, str):
         """Whether a rule should run: rule, category, and dependency settings must ALL allow it."""
         # Checking if the rule is enabled
         settings = self.settings_for(rule)
         if not bool(settings.get("enabled", True)):
-            return False
+            return False, f"rule {rule.id} explicitly disabled in the configuration"
         # Checking if the rule category is enabled
         category = str(getattr(rule, "category", "") or "").lower()
         categories = {
@@ -387,7 +391,7 @@ class RuleContext:
             else True
         )
         if not category_enabled:
-            return False
+            return False, f"rule category '{category}' is disabled"
         # Checking if all the rule dependencies are enabled/available
         dependencies = getattr(rule, "dependencies", None) or []
         configured_dependencies = {
@@ -396,8 +400,8 @@ class RuleContext:
         for dependency in dependencies:
             dependency_settings = configured_dependencies.get(str(dependency).lower())
             if isinstance(dependency_settings, Mapping) and not bool(dependency_settings.get("enabled", True)):
-                return False
-        return True
+                return False, f"rule dependency '{dependency}' is disabled or not available"
+        return True, ""
 
     def severity_for(self, rule: Any) -> Severity:
         """Configured severity for a rule, else its `default_severity`."""

@@ -1,0 +1,13 @@
+{
+  "servers": {
+    "code-quality-checker": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "--from", "osslens[mcp]",
+        "coding-best-practices-for-oss-mcp",
+        "--root", "${workspaceFolder}"
+      ]
+    }
+  }
+}
