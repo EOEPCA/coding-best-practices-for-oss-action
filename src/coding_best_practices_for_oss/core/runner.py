@@ -146,10 +146,11 @@ class Runner:
         """Rules kept after applying the `rules:`/`categories:` configuration."""
         enabled = []
         for rule in rules:
-            if self.context.is_enabled(rule):
+            is_enabled, message = self.context.check_enabled(rule)
+            if is_enabled:
                 enabled.append(rule)
             else:
-                logger.info("[%s] Rule '%s' is disabled by the configuration", rule.id, rule.name)
+                logger.info("[%s] Rule '%s' is disabled: %s", rule.id, rule.name, message)
                 result.disabled.append(rule.id)
         return enabled
 
