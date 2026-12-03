@@ -16,6 +16,22 @@ rules:
     max_total_files: 40
     # Characters sent per documentation file (default: 8000)
     max_chars: 8000
+  NAM001:
+    # Meaningful, non-misleading individual file and folder names
+    enabled: true
+    severity: MINOR
+    # Naming items per AI query; does not split the STR002 structure assessment
+    max_items: 20
+    # Collection settings shared with STR002 (root files are at depth 0)
+    max_lines: 10
+    max_depth: 3
+  STR002:
+    # Understandable repository directory structure, independently of naming
+    enabled: true
+    # Inappropriate structure; appropriate structure is always INFO
+    severity: MINOR
+    # Whole structure prompt limit; skip rather than assess a truncated layout
+    max_context_chars: 24000
   SEC001:
     enabled: false
     severity: CRITICAL

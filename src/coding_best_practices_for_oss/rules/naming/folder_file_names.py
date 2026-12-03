@@ -1,5 +1,5 @@
 """
-NAM-001 Write meaningful folder and file names
+NAM001 Write meaningful folder and file names
 """
 
 
@@ -101,20 +101,43 @@ class FolderFileNamesRule(Rule):
     @staticmethod
     def _collect(context) -> list[dict]:
         """Walk folders up to max_depth and preview the first max_lines of each file."""
+        return FolderFileNamesRule._repository_context(context)["items"]
+
+    @staticmethod
+    def _repository_context(context) -> dict:
+        """Cache the naming items and coverage facts for the structure companion.
+
+        Keep the naming payload unchanged. Coverage is tracked separately so
+        a partial walk cannot be mistaken for the whole repository layout.
+        """
         root = context.path()
         max_lines = context.rule_setting("max_lines", DEFAULT_MAX_LINES)
         max_depth = context.rule_setting("max_depth", DEFAULT_MAX_DEPTH)
+        cache_key = f"NAM001.repository:{max_lines}:{max_depth}"
+        if cache_key in context._cache:
+            return context._cache[cache_key]
+
         items = []
-        for directory, folders, files in os.walk(root):
+        incomplete = []
+
+        def walk_error(error):
+            incomplete.append(f"Could not list directory: {error.filename}")
+
+        for directory, folders, files in os.walk(root, onerror=walk_error):
             folders[:] = sorted(name for name in folders if not any(fnmatch(name, p) for p in context.excluded_dirs))
             path = Path(directory)
             relative = path.relative_to(root)
+            for name in folders:
+                if (path / name).is_symlink():
+                    incomplete.append(f"Directory symlink not followed: {(relative / name).as_posix()}")
             if relative.parts:  # Include empty folders; don't review the selected root's name.
                 items.append({
                     "name": path.name, "path": relative.as_posix(), "type": "folder",
                     "children": sorted(folders + files)[:20],
                 })
             if len(relative.parts) >= max_depth:
+                if folders:
+                    incomplete.append(f"Depth limit reached in {relative.as_posix()}")
                 folders.clear()
             for name in sorted(files):
                 file_path = path / name
@@ -130,7 +153,9 @@ class FolderFileNamesRule(Rule):
                     "name": name, "path": relpath, "type": "file",
                     "contents_preview": preview,
                 })
-        return items
+        snapshot = {"items": items, "incomplete": incomplete}
+        context._cache[cache_key] = snapshot
+        return snapshot
 
     def check(self, context):
         logger.debug("%s context: %s", self, context.rule_settings)
@@ -161,7 +186,7 @@ class FolderFileNamesRule(Rule):
                 if not isinstance(entry, dict):
                     continue
                 index = entry.get("index")
-                if index in seen:
+                if type(index) is not int or not 0 <= index < len(chunk) or index in seen:
                     continue
                 seen.add(index)
                 flags = [key for key in ("meaningless", "misleading") if entry.get(key) is True]
