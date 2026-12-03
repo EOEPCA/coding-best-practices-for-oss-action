@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 from fastmcp import FastMCP
+from fastmcp.tools import ToolResult
 
 from coding_best_practices_for_oss.core.registry import discover_rules
 from coding_best_practices_for_oss.core.rule import Rule
@@ -85,6 +86,26 @@ def _rule_summary(rule: type[Rule]) -> dict:
     }
 
 
+def _issue_line(issue: dict) -> str:
+    """Format one serialized issue as a single compact line: severity, rule, location, message."""
+    loc = issue.get("location") or {}
+    where = str(loc.get("file_path") or "?")
+    if loc.get("start_line") is not None:
+        where += f":{loc['start_line']}"
+        if loc.get("start_column") is not None:
+            where += f":{loc['start_column']}"
+    severity = issue.get("severity")
+    severity = getattr(severity, "name", severity)  # str-based enums would print as "Severity.MAJOR"
+    return f"[{severity}] {issue.get('rule_id')} {where} - {issue.get('message')}"
+
+
+def _rules_text(rules: list[dict]) -> str:
+    """Format the rule summaries as a compact text list, one rule per line (no HTML description)."""
+    lines = [f"{len(rules)} rule(s):"]
+    lines += [f"{r['id']} [{r['default_severity']}] ({r['category']}) {r['name']}" for r in rules]
+    return "\n".join(lines)
+
+
 def _safe_path(path: str) -> Path:
     """Resolve a user-supplied path and refuse anything outside ALLOWED_ROOT."""
     p = Path(path) if Path(path).is_absolute() else ALLOWED_ROOT / path
@@ -114,8 +135,11 @@ def _analyze(project: Path, rule_ids: list[str] | None = None) -> RunResult:
 # --- Tools -------------------------------------------------------------------------
 
 @mcp.tool
-def list_rules(category: str | None = None) -> list[dict]:
+def list_rules(category: str | None = None) -> ToolResult:
     """List available rules with their ID, name, category, default severity and description.
+
+    The text content is a compact list (id, severity, category, name); the structured
+    content, {"result": [...]}, also holds the HTML description of each rule.
 
     Args:
         category: Optional filter, e.g. "documentation".
@@ -123,7 +147,8 @@ def list_rules(category: str | None = None) -> list[dict]:
     rules = RULES.values()
     if category:
         rules = [r for r in rules if r.category == category]
-    return [_rule_summary(r) for r in sorted(rules, key=lambda r: r.id)]
+    summaries = [_rule_summary(r) for r in sorted(rules, key=lambda r: r.id)]
+    return ToolResult(content=_rules_text(summaries), structured_content={"result": summaries})
 
 
 @mcp.tool
@@ -145,8 +170,11 @@ def explain_rule(rule_id: str) -> dict:
 
 
 @mcp.tool
-def run_checks(path: str = ".", rules: list[str] | None = None) -> dict:
+def run_checks(path: str = ".", rules: list[str] | None = None) -> ToolResult:
     """Analyze a project folder and return the issues found.
+
+    The text content is a compact summary with one line per issue; the structured
+    content holds the full details (impacts, effort, secondary locations, ...).
 
     Args:
         path: Project folder, absolute or relative to the workspace root.
@@ -154,7 +182,8 @@ def run_checks(path: str = ".", rules: list[str] | None = None) -> dict:
         rules: Optional rule IDs to run (e.g. ["DOC001"]); all enabled rules if omitted.
     """
     result = _analyze(_safe_path(path), rules)
-    return {
+    issues = _to_jsonable(result.issues)
+    data = {
         "project": result.display_path,
         "summary": result.summary(),
         "rules_run": [rule.id for rule in result.rules],
@@ -163,8 +192,15 @@ def run_checks(path: str = ".", rules: list[str] | None = None) -> dict:
         "files_checked": result.files_checked,
         "duration_seconds": round(result.duration, 3),
         "issue_count": len(result.issues),
-        "issues": _to_jsonable(result.issues),
+        "issues": issues,
     }
+    lines = [f"Project: {data['project']}", f"Summary: {data['summary']}"]
+    if data["rules_disabled_by_config"]:
+        lines.append(f"Disabled by config: {_to_jsonable(data['rules_disabled_by_config'])}")
+    if data["rule_errors"]:
+        lines.append(f"Rule errors: {_to_jsonable(data['rule_errors'])}")
+    lines += [_issue_line(issue) for issue in issues]
+    return ToolResult(content="\n".join(lines), structured_content=_to_jsonable(data))
 
 
 def main() -> None:
