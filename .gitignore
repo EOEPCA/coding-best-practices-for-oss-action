@@ -3,5 +3,8 @@ __pycache__/
 .pytest_cache/
 sonar-issues.json
 venv
+.venv/
+dist/
+build/
 *.egg-info/
 coding-best-practices-report.*

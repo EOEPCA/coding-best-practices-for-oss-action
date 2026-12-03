@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "coding-best-practices-for-oss"
+name = "osslens"
 description = "Checks whether a project complies with coding best practices"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -22,6 +22,7 @@ dev = [
 ]
 
 [project.scripts]
+osslens = "osslens.__main__:main"
 coding-best-practices-for-oss = "coding_best_practices_for_oss.cli:main"
 
 [tool.setuptools.dynamic]
@@ -33,8 +34,3 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-
-[tool.uv.workspace]
-members = [
-    "myproject",
-]
