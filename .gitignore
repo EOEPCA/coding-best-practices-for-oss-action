@@ -1,5 +1,6 @@
 __pycache__/
 build/
+dist/
 tmp/
 log/
 /rules
@@ -9,3 +10,7 @@ log/
 coding-best-practices-issues*.*
 coding-best-practices-report*.*
 .fast-agent/
+sonar-issues.json
+venv/
+.venv/
+*.egg-info/
