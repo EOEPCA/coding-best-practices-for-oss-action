@@ -7,7 +7,13 @@
         "--from", "osslens[mcp]",
         "coding-best-practices-for-oss-mcp",
         "--root", "${workspaceFolder}"
-      ]
+      ],
+      "env": {
+        "AI_MODEL_PROVIDER": "Cloudferro",
+        "AI_MODEL_BASE_URL": "https://api-sherlock.cloudferro.com/openai/v1",
+        "AI_MODEL_API_KEY": "<api-key>",
+        "AI_MODEL_NAME": "openai/gpt-oss-120b"
+      }
     }
   }
 }
