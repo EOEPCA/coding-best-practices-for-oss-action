@@ -14,3 +14,5 @@ sonar-issues.json
 venv/
 .venv/
 *.egg-info/
+.envrc
+setup.env
